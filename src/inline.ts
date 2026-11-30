@@ -102,10 +102,11 @@ const findSpecial = function(s: string, startpos: number, endpos: number)
   if (stop === endpos) {
     return null;  // nothing special in the whole range
   }
+  // test rather than exec, which would build a result array: the pattern
+  // matches a single character, so the match is just before lastIndex
   reSpecial.lastIndex = stop + 1;
-  const result = reSpecial.exec(s);
-  if (result && result.index <= endpos) {
-    return result.index;
+  if (reSpecial.test(s) && reSpecial.lastIndex - 1 <= endpos) {
+    return reSpecial.lastIndex - 1;
   } else {
     return null;
   }
