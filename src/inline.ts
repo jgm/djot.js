@@ -775,7 +775,8 @@ class InlineParser {
     for (const k in this.openers) {
       const v = this.openers[k];
       let i = v.length - 1
-      while (v[i]) {
+      // Test i rather than v[i]: reading v[-1] is a slow property lookup.
+      while (i >= 0) {
         const opener = v[i];
         if (opener.startpos >= startpos && opener.endpos <= endpos) {
           v.splice(i, 1);

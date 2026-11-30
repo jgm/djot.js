@@ -1130,7 +1130,11 @@ class EventParser {
             self.skipSpace();
             let isBlank = (self.pos === self.starteol);
             let newStarts = false;
-            let lastMatch = self.containers[self.lastMatchedContainer];
+            // lastMatchedContainer is -1 when no container matched, and
+            // reading index -1 is a slow property lookup, not an array read.
+            let lastMatch = self.lastMatchedContainer >= 0
+              ? self.containers[self.lastMatchedContainer]
+              : undefined;
             let checkStarts = !isBlank &&
               (!lastMatch ||
                 lastMatch.content === ContentType.Block ||
