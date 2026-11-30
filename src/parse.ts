@@ -147,16 +147,29 @@ const normalizeLabel = function(label : string): string {
   return label.trim().replace(/[ \t\r\n]+/g, " ")
 }
 
+type Handler = (suffixes : string[],
+                startpos : number,
+                endpos : number,
+                pos : Pos | undefined) => void;
+
+// What handleEvent needs to know about an annotation like "+list|-":
+// its handler, the suffixes after the base annotation (shared between
+// events, so handlers must not mutate them), and the facts the
+// tight/loose list check asks about.
+interface AnnotInfo {
+  fn: Handler | undefined;
+  suffixes: string[];
+  isBlankline: boolean;
+  isListEvent: boolean;
+  isListItemEvent: boolean;
+}
+
+const noSuffixes: string[] = [];
+
 // `events` is only ever walked front to back, so it is enough for it to
 // be iterable; accepting any iterable lets parse hand over the block
 // parser itself instead of first collecting every event into an array.
 // Arrays are iterable, so existing callers are unaffected.
-// Annotations like "+list|-" are split into a base annotation and
-// suffixes once, then reused (handlers must not mutate suffixes):
-const noSuffixes: string[] = [];
-const splitAnnots: Map<string, { annot: string, suffixes: string[] }> =
-  new Map();
-
 const parseFromEvents = function(events: Iterable<Event>,
                                  input: string,
                                  options: ParseOptions = {}): Doc {
@@ -288,10 +301,7 @@ const parseFromEvents = function(events: Iterable<Event>,
   }
 
 
-  const handlers : Record<string, (suffixes : string[],
-                                   startpos : number,
-                                   endpos : number,
-                                   pos : Pos | undefined) => void> =
+  const handlers : Record<string, Handler> =
    {  str: (suffixes, startpos, endpos, pos) => {
         const txt = input.substring(startpos, endpos + 1);
         if (context === Context.Normal) {
@@ -1249,24 +1259,11 @@ const parseFromEvents = function(events: Iterable<Event>,
       ep = getSourceLoc(event.endpos);
       pos = { start: sp, end: ep };
     }
-    let annot = event.annot;
-    let suffixes: string[] = noSuffixes;
-    if (annot.includes("|")) {
-      const split = splitAnnots.get(annot);
-      if (split) {
-        annot = split.annot;
-        suffixes = split.suffixes;
-      } else {
-        const parts = annot.split("|");
-        splitAnnots.set(annot, { annot: parts[0], suffixes: parts.slice(1) });
-        annot = parts[0];
-        suffixes = parts.slice(1);
-      }
-    }
+    const info = annotInfos.get(event.annot) || getAnnotInfo(event.annot);
 
     // Attributes must come right before a block, so we
     // reset them on blank lines.
-    if (annot === "blankline") {
+    if (info.isBlankline) {
       for (const key in blockAttributes) {
         delete blockAttributes[key];
       }
@@ -1277,7 +1274,7 @@ const parseFromEvents = function(events: Iterable<Event>,
     // about to process something other than a blankline,
     // the end of a list or list item, or the start of
     // a list, then it's a loose list.
-    if (listDepth > 0 && annot !== "blankline") {
+    if (listDepth > 0 && !info.isBlankline) {
       let ln;
       const top = topContainer();
       if (top) {
@@ -1289,22 +1286,36 @@ const parseFromEvents = function(events: Iterable<Event>,
         }
       }
       if (ln) {
-        const isListEvent = (annot[0] === "+" || annot[0] === "-") &&
-                            annot.startsWith("list", 1);
-        if (!isListEvent && ln.data.blanklines) {
+        if (!info.isListEvent && ln.data.blanklines) {
           ln.data.tight = false;
         }
-        if (annot !== "+list_item" && annot !== "-list_item") {
+        if (!info.isListItemEvent) {
           ln.data.blanklines = false;
         }
       }
     }
 
-    const fn = handlers[annot];
-    if (fn) {
-      fn(suffixes, event.startpos, event.endpos, pos);
+    if (info.fn) {
+      info.fn(info.suffixes, event.startpos, event.endpos, pos);
     }
 
+  }
+
+  // Each distinct annotation is worked out once per parse, rather than
+  // splitting and testing the string again for every event:
+  const annotInfos: Map<string, AnnotInfo> = new Map();
+  const getAnnotInfo = function(fullAnnot: string): AnnotInfo {
+    const parts = fullAnnot.split("|");
+    const annot = parts[0];
+    const info = {
+      fn: handlers[annot],
+      suffixes: parts.length > 1 ? parts.slice(1) : noSuffixes,
+      isBlankline: annot === "blankline",
+      isListEvent: /^[+-]list/.test(annot),
+      isListItemEvent: /^[-+]list_item$/.test(annot),
+    };
+    annotInfos.set(fullAnnot, info);
+    return info;
   }
 
   const containers: Container[] =
