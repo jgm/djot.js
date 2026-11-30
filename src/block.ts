@@ -9,21 +9,21 @@ import { InlineParser } from "./inline";
 const getListStyles = function(marker: string): string[] {
   if (marker === "+" || marker === "-" || marker === "*" || marker === ":") {
     return [marker];
-  } else if (/^[+*-] \[[Xx ]\]/.exec(marker)) {
+  } else if (/^[+*-] \[[Xx ]\]/.test(marker)) {
     return [marker[0] + "X"]; // task list - include marker for consistency
-  } else if (/^[(]?[0-9]+[).]/.exec(marker)) {
+  } else if (/^[(]?[0-9]+[).]/.test(marker)) {
     return [marker.replace(/[0-9]+/, "1")];
-  } else if (/^[(]?[ivxlcdm][).]/.exec(marker)) {
+  } else if (/^[(]?[ivxlcdm][).]/.test(marker)) {
     return [marker.replace(/[a-z]+/, "i"), marker.replace(/[a-z]+/, "a")];
-  } else if (/^[(]?[IVXLCDM][).]/.exec(marker)) {
+  } else if (/^[(]?[IVXLCDM][).]/.test(marker)) {
     return [marker.replace(/[A-Z]+/, "I"), marker.replace(/[A-Z]+/, "A")];
-  } else if (/^[(]?[ivxlcdm]+[).]/.exec(marker)) {
+  } else if (/^[(]?[ivxlcdm]+[).]/.test(marker)) {
     return [marker.replace(/[a-z]+/, "i")];
-  } else if (/^[(]?[IVXLCDM]+[).]/.exec(marker)) {
+  } else if (/^[(]?[IVXLCDM]+[).]/.test(marker)) {
     return [marker.replace(/[A-Z]+/, "I")];
-  } else if (/^[(]?[a-z][).]/.exec(marker)) {
+  } else if (/^[(]?[a-z][).]/.test(marker)) {
     return [marker.replace(/[a-z]/, "a")];
-  } else if (/^[(]?[A-Z][).]/.exec(marker)) {
+  } else if (/^[(]?[A-Z][).]/.test(marker)) {
     return [marker.replace(/[A-Z]/, "A")];
   } else { // doesn't match any list style
     return []
@@ -962,8 +962,11 @@ class EventParser {
     // outside a CRLF (checked once, in the constructor) the only CR that
     // can end this line is the one just before its LF.
     if (this.hasLoneCR) {
+      // test rather than exec, which would build a result array: the
+      // pattern matches a single character, just before lastIndex
       reEol.lastIndex = pos;
-      const i = (reEol.exec(subject) as RegExpExecArray).index;
+      reEol.test(subject);
+      const i = reEol.lastIndex - 1;
       this.starteol = i;
       if (subject.charCodeAt(i) === 13 && subject.charCodeAt(i + 1) === 10) {
         this.endeol = i + 1;

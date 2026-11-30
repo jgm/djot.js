@@ -39,7 +39,7 @@ enum State {
 const reKeyChar = /^[a-zA-Z0-9_:-]/;
 
 const isKeyChar = function(c : string) {
-  return reKeyChar.exec(c) !== null;
+  return reKeyChar.test(c);
 }
 
 const handlers : ((parser : AttributeParser, pos : number) => State)[] = [];
@@ -105,7 +105,7 @@ handlers[State.SCANNING_COMMENT] = function(parser : AttributeParser, pos : numb
 handlers[State.SCANNING_ID] = function(parser : AttributeParser, pos : number) {
   const c = parser.subject.charAt(pos);
 
-  if ((/^[^\]\[~!@#$%^&*(){}`,.<>\\|=+/?\s]/.exec(c) !== null)) {
+  if ((/^[^\]\[~!@#$%^&*(){}`,.<>\\|=+/?\s]/.test(c))) {
     return State.SCANNING_ID;
   } else if (c === '}') {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
@@ -113,7 +113,7 @@ handlers[State.SCANNING_ID] = function(parser : AttributeParser, pos : number) {
     }
     parser.begin = null;
     return State.DONE;
-  } else if (/^\s/.exec(c) !== null) {
+  } else if (/^\s/.test(c)) {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "id");
     }
@@ -129,7 +129,7 @@ handlers[State.SCANNING_ID] = function(parser : AttributeParser, pos : number) {
 
 handlers[State.SCANNING_CLASS] = function(parser : AttributeParser, pos : number) {
   const c = parser.subject.charAt(pos);
-  if ((/^\w/.exec(c) !== null) || c === '_' || c === '-' || c === ':') {
+  if ((/^\w/.test(c)) || c === '_' || c === '-' || c === ':') {
     return State.SCANNING_CLASS;
   } else if (c === '}') {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
@@ -137,7 +137,7 @@ handlers[State.SCANNING_CLASS] = function(parser : AttributeParser, pos : number
     }
     parser.begin = null;
     return State.DONE;
-  } else if (/^\s/.exec(c) !== null) {
+  } else if (/^\s/.test(c)) {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "class");
     }
@@ -158,7 +158,7 @@ handlers[State.SCANNING_KEY] = function(parser : AttributeParser, pos : number) 
     parser.addEvent(pos, pos, "attr_equal_marker")
     parser.begin = null;
     return State.SCANNING_VALUE;
-  } else if (/^[a-zA-Z0-9_:-]/.exec(c) !== null) {
+  } else if (/^[a-zA-Z0-9_:-]/.test(c)) {
     return State.SCANNING_KEY;
   } else {
     return State.FAIL;
@@ -171,7 +171,7 @@ handlers[State.SCANNING_VALUE] = function(parser : AttributeParser, pos : number
     parser.begin = pos;
     parser.addEvent(pos, pos, "attr_quote_marker");
     return State.SCANNING_QUOTED_VALUE;
-  } else if (/^[a-zA-Z0-9_:-]/.exec(c) !== null) {
+  } else if (/^[a-zA-Z0-9_:-]/.test(c)) {
     parser.begin = pos;
     return State.SCANNING_BARE_VALUE;
   } else {
@@ -181,13 +181,13 @@ handlers[State.SCANNING_VALUE] = function(parser : AttributeParser, pos : number
 
 handlers[State.SCANNING_BARE_VALUE] = function(parser : AttributeParser, pos : number) {
   const c = parser.subject.charAt(pos);
-  if (/^[a-zA-Z0-9_:-]/.exec(c) !== null) {
+  if (/^[a-zA-Z0-9_:-]/.test(c)) {
     return State.SCANNING_BARE_VALUE;
   } else if (c === '}' && parser.begin && parser.lastpos) {
     parser.addEvent(parser.begin, parser.lastpos, "value");
     parser.begin = null;
     return State.DONE;
-  } else if (/^\s/.exec(c) && parser.begin && parser.lastpos) {
+  } else if (/^\s/.test(c) && parser.begin && parser.lastpos) {
     parser.addEvent(parser.begin, parser.lastpos, "value");
     if (!(c === '\r' || c === '\n')) {
       parser.addEvent(pos, pos, "attr_space");

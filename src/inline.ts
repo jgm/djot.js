@@ -182,9 +182,9 @@ const betweenMatched = function(
     // NB. assigning to `defaultmatch` here would outlive the call: it is
     // captured from betweenMatched, and the matchers table is built once.
     let match = defaultmatch;
-    if (has_open_marker && match.match(/^right/)) {
+    if (has_open_marker && /^right/.test(match)) {
       match = match.replace(/^right/, "left");
-    } else if (has_close_marker && match.match(/^left/)) {
+    } else if (has_close_marker && /^left/.test(match)) {
       match = match.replace(/^left/, "right");
     }
 
