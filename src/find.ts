@@ -2,6 +2,9 @@ const pattern = function(patt : string) : RegExp {
   return new RegExp(patt, 'y');
 }
 
+// Shared by every match without captures, so callers must not modify it.
+const noCaptures: string[] = [];
+
 const find = function(subject : string,
                       patt : RegExp,
                       startpos : number,
@@ -17,9 +20,13 @@ const find = function(subject : string,
   }
   const result = patt.exec(subj);
   if (result !== null) {
-    const capts = [];
-    for (let i = 1; i < result.length; i++) {
-      capts.push(result[i]);
+    // most patterns capture nothing, and can share one empty array
+    let capts = noCaptures;
+    if (result.length > 1) {
+      capts = [];
+      for (let i = 1; i < result.length; i++) {
+        capts.push(result[i]);
+      }
     }
     // The patterns are sticky, so a match begins exactly where the search
     // did and ends where exec left lastIndex.  Taking the bounds from
