@@ -1085,192 +1085,199 @@ class EventParser {
     return true;
   }
 
+  // Returns the next event, or null when there are none left.  parse
+  // takes its events from here, sparing the result object the iterator
+  // below wraps each one in.
+  nextEvent(): Event | null {
+    const specs = this.specs;
+    const subjectlen = this.subject.length;
+    const self = this;
+
+    while (self.pos < subjectlen) {
+
+      // return any accumulated matches
+      if (self.matches.length > 0 && self.returned < self.matches.length) {
+        self.returned = self.returned + 1;
+        return self.matches[self.returned - 1];
+      }
+
+      // Every event collected so far has been handed over, so there is
+      // no need to keep them.  The most recent one stays: closing a
+      // paragraph or heading ends it just after the last match before
+      // it, which can belong to an earlier line, and keeping that match
+      // where it was leaves every other use of this array unaffected.
+      if (self.matches.length >= drainThreshold &&
+          self.returned === self.matches.length) {
+        self.matches[0] = self.matches[self.matches.length - 1];
+        self.matches.length = 1;
+        self.returned = 1;
+      }
+
+      self.indent = 0;
+      self.startline = self.pos;
+      self.finishedLine = false;
+      self.getEol();
+
+      // check open containers for continuation
+      self.lastMatchedContainer = -1;
+      let idx = 0;
+      while (idx < self.containers.length) {
+        const container = self.containers[idx];
+        // skip any indentation
+        self.skipSpace()
+        if (container.continue(container)) {
+          self.lastMatchedContainer = idx;
+        } else {
+          break;
+        }
+        idx = idx + 1;
+      }
+
+      // if we hit a close fence, we can move to next line
+      if (self.finishedLine) {
+        while (self.containers.length > 0 &&
+          self.lastMatchedContainer < self.containers.length - 1) {
+          const tip = self.tip();
+          if (tip) {
+            tip.close();
+          }
+        }
+      }
+
+      if (!self.finishedLine) {
+        // check for new containers
+        self.skipSpace();
+        let isBlank = (self.pos === self.starteol);
+        let newStarts = false;
+        // lastMatchedContainer is -1 when no container matched, and
+        // reading index -1 is a slow property lookup, not an array read.
+        let lastMatch = self.lastMatchedContainer >= 0
+          ? self.containers[self.lastMatchedContainer]
+          : undefined;
+        let checkStarts = !isBlank &&
+          (!lastMatch ||
+            lastMatch.content === ContentType.Block ||
+            lastMatch.content === ContentType.ListItem) &&
+          !startsWithWord(self.subject, self.pos); // optimization
+        while (checkStarts) {
+          checkStarts = false;
+          // Most lines open no container, so rather than run every
+          // spec's pattern only to have it fail, let the character the
+          // line begins with say which specs are worth trying at all.
+          // skipSpace above has moved past the indent, and a spec that
+          // opens moves on again, so this is read afresh on every pass.
+          // Anything outside ASCII goes in the table's last slot, as
+          // does the NaN charCodeAt gives past the end of the subject.
+          const code = self.subject.charCodeAt(self.pos);
+          const slot = code < 128 ? code : 128;
+          for (const spec of specs) {
+            if (spec.startChars[slot] !== 0 &&
+                ((!lastMatch && spec.type === ContentType.Block) ||
+                 (lastMatch && lastMatch.content === spec.type))) {
+              if (spec.open(spec)) {
+                const tip = self.tip();
+                if (tip) {
+                  self.lastMatchedContainer = self.containers.length - 1;
+                  lastMatch = self.containers[self.lastMatchedContainer];
+                  if (self.finishedLine) {
+                    checkStarts = false;
+                  } else {
+                    self.skipSpace();
+                    newStarts = true;
+                    checkStarts = spec.content === ContentType.Block ||
+                      spec.content === ContentType.ListItem;
+                  }
+                } else {
+                  throw(new Error("No tip after opening container"));
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        if (!self.finishedLine) {
+          // handle remaining content
+          self.skipSpace();
+
+          isBlank = (self.pos === self.starteol);
+          let tip = self.tip();
+          const isLazy = !isBlank &&
+            !newStarts &&
+            self.lastMatchedContainer < self.containers.length - 1 &&
+            tip &&
+            tip.content === ContentType.Inline;
+
+          if (!isLazy) {
+            self.closeUnmatchedContainers();
+          }
+          tip = self.tip();
+
+          // add para by default if there's text
+          if (!tip || tip.content === ContentType.Block) {
+            if (isBlank) {
+              if (!newStarts) {
+                // need to track these for tight/loose lists
+                self.addMatch(self.pos, self.endeol, "blankline");
+              }
+            } else {
+              self.paraSpec.open(self.paraSpec);
+              tip = self.tip();
+              if (tip) {
+                tip.inlineParser = new InlineParser(self.subject,
+                                                    self.options);
+              }
+            }
+          }
+
+          if (tip && tip.content === ContentType.Text) {
+            let startpos = self.pos;
+            if (tip.indent !== null && self.indent > tip.indent) {
+              // get back the leading spaces we gobbled
+              startpos = startpos - (self.indent - tip.indent);
+            }
+            self.addMatch(startpos, self.endeol, "str");
+          } else if (tip && tip.content === ContentType.Inline &&
+            !isBlank && tip.inlineParser) {
+            tip.inlineParser.feed(self.pos, self.endeol);
+          }
+        }
+      }
+
+      self.pos = (self.endeol || self.pos) + 1;
+
+    }
+
+    // close all remaining containers
+    self.lastMatchedContainer = -1;
+    self.closeUnmatchedContainers();
+    // return any accumulated matches
+    if (self.matches.length > 0 && self.returned < self.matches.length) {
+      self.returned = self.returned + 1;
+      return self.matches[self.returned - 1];
+    }
+    return null;
+  }
+
   // Returns an iterator over events.  At each iteration, the iterator
   // returns three values: start byte position, end byte position,
   // and annotation.
   [Symbol.iterator](): EventIterator {
-    const specs = this.specs;
-    const subjectlen = this.subject.length;
     this.returned = 0;
     const self = this;
 
     return {
       next() {
-
-        while (self.pos < subjectlen) {
-
-          // return any accumulated matches
-          if (self.matches.length > 0 && self.returned < self.matches.length) {
-            self.returned = self.returned + 1;
-            return {
-              value: self.matches[self.returned - 1],
-              done: false
-            };
-          }
-
-          // Every event collected so far has been handed over, so there is
-          // no need to keep them.  The most recent one stays: closing a
-          // paragraph or heading ends it just after the last match before
-          // it, which can belong to an earlier line, and keeping that match
-          // where it was leaves every other use of this array unaffected.
-          if (self.matches.length >= drainThreshold &&
-              self.returned === self.matches.length) {
-            self.matches[0] = self.matches[self.matches.length - 1];
-            self.matches.length = 1;
-            self.returned = 1;
-          }
-
-          self.indent = 0;
-          self.startline = self.pos;
-          self.finishedLine = false;
-          self.getEol();
-
-          // check open containers for continuation
-          self.lastMatchedContainer = -1;
-          let idx = 0;
-          while (idx < self.containers.length) {
-            const container = self.containers[idx];
-            // skip any indentation
-            self.skipSpace()
-            if (container.continue(container)) {
-              self.lastMatchedContainer = idx;
-            } else {
-              break;
-            }
-            idx = idx + 1;
-          }
-
-          // if we hit a close fence, we can move to next line
-          if (self.finishedLine) {
-            while (self.containers.length > 0 &&
-              self.lastMatchedContainer < self.containers.length - 1) {
-              const tip = self.tip();
-              if (tip) {
-                tip.close();
-              }
-            }
-          }
-
-          if (!self.finishedLine) {
-            // check for new containers
-            self.skipSpace();
-            let isBlank = (self.pos === self.starteol);
-            let newStarts = false;
-            // lastMatchedContainer is -1 when no container matched, and
-            // reading index -1 is a slow property lookup, not an array read.
-            let lastMatch = self.lastMatchedContainer >= 0
-              ? self.containers[self.lastMatchedContainer]
-              : undefined;
-            let checkStarts = !isBlank &&
-              (!lastMatch ||
-                lastMatch.content === ContentType.Block ||
-                lastMatch.content === ContentType.ListItem) &&
-              !startsWithWord(self.subject, self.pos); // optimization
-            while (checkStarts) {
-              checkStarts = false;
-              // Most lines open no container, so rather than run every
-              // spec's pattern only to have it fail, let the character the
-              // line begins with say which specs are worth trying at all.
-              // skipSpace above has moved past the indent, and a spec that
-              // opens moves on again, so this is read afresh on every pass.
-              // Anything outside ASCII goes in the table's last slot, as
-              // does the NaN charCodeAt gives past the end of the subject.
-              const code = self.subject.charCodeAt(self.pos);
-              const slot = code < 128 ? code : 128;
-              for (const spec of specs) {
-                if (spec.startChars[slot] !== 0 &&
-                    ((!lastMatch && spec.type === ContentType.Block) ||
-                     (lastMatch && lastMatch.content === spec.type))) {
-                  if (spec.open(spec)) {
-                    const tip = self.tip();
-                    if (tip) {
-                      self.lastMatchedContainer = self.containers.length - 1;
-                      lastMatch = self.containers[self.lastMatchedContainer];
-                      if (self.finishedLine) {
-                        checkStarts = false;
-                      } else {
-                        self.skipSpace();
-                        newStarts = true;
-                        checkStarts = spec.content === ContentType.Block ||
-                          spec.content === ContentType.ListItem;
-                      }
-                    } else {
-                      throw(new Error("No tip after opening container"));
-                    }
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (!self.finishedLine) {
-              // handle remaining content
-              self.skipSpace();
-
-              isBlank = (self.pos === self.starteol);
-              let tip = self.tip();
-              const isLazy = !isBlank &&
-                !newStarts &&
-                self.lastMatchedContainer < self.containers.length - 1 &&
-                tip &&
-                tip.content === ContentType.Inline;
-
-              if (!isLazy) {
-                self.closeUnmatchedContainers();
-              }
-              tip = self.tip();
-
-              // add para by default if there's text
-              if (!tip || tip.content === ContentType.Block) {
-                if (isBlank) {
-                  if (!newStarts) {
-                    // need to track these for tight/loose lists
-                    self.addMatch(self.pos, self.endeol, "blankline");
-                  }
-                } else {
-                  self.paraSpec.open(self.paraSpec);
-                  tip = self.tip();
-                  if (tip) {
-                    tip.inlineParser = new InlineParser(self.subject,
-                                                        self.options);
-                  }
-                }
-              }
-
-              if (tip && tip.content === ContentType.Text) {
-                let startpos = self.pos;
-                if (tip.indent !== null && self.indent > tip.indent) {
-                  // get back the leading spaces we gobbled
-                  startpos = startpos - (self.indent - tip.indent);
-                }
-                self.addMatch(startpos, self.endeol, "str");
-              } else if (tip && tip.content === ContentType.Inline &&
-                !isBlank && tip.inlineParser) {
-                tip.inlineParser.feed(self.pos, self.endeol);
-              }
-            }
-          }
-
-          self.pos = (self.endeol || self.pos) + 1;
-
+        const event = self.nextEvent();
+        if (event === null) {
+          return {
+            value: { startpos: self.pos, endpos: self.pos, annot: "" },
+            done: true
+          };
         }
-
-        // close all remaining containers
-        self.lastMatchedContainer = -1;
-        self.closeUnmatchedContainers();
-        // return any accumulated matches
-        if (self.matches.length > 0 && self.returned < self.matches.length) {
-          self.returned = self.returned + 1;
-          return { value: self.matches[self.returned - 1], done: false };
-        }
-        // catch-all (should not be needed)
-        return {
-          value: { startpos: self.pos, endpos: self.pos, annot: "" },
-          done: true
-        };
+        return { value: event, done: false };
       }
     };
-
   }
 
 }
@@ -1279,4 +1286,4 @@ const parseEvents = function(input : string, options : Options = {}) {
   return new EventParser(input, options);
 }
 
-export { parseEvents, type Event }
+export { parseEvents, EventParser, type Event }

@@ -1,5 +1,5 @@
 import { Event } from "./event";
-import { parseEvents } from "./block";
+import { parseEvents, EventParser } from "./block";
 import { Options, Warning } from "./options";
 import {
   Attributes,
@@ -1329,9 +1329,21 @@ const parseFromEvents = function(events: Iterable<Event>,
     }];
 
   let lastpos = 0;
-  for (const event of events) {
-    handleEvent(containers, event);
-    lastpos = event.endpos;
+  if (events instanceof EventParser) {
+    // Take events straight from the block parser rather than through its
+    // iterator, which wraps each one in a result object.  Like iterating,
+    // this starts from the first event.
+    events.returned = 0;
+    let event;
+    while ((event = events.nextEvent()) !== null) {
+      handleEvent(containers, event);
+      lastpos = event.endpos;
+    }
+  } else {
+    for (const event of events) {
+      handleEvent(containers, event);
+      lastpos = event.endpos;
+    }
   }
   let lastloc;
   if (options.sourcePositions) {
