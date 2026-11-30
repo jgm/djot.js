@@ -652,8 +652,9 @@ class InlineParser {
            annot: string, matchIndex?: number): void {
     const match = { startpos: startpos, endpos: endpos, annot: annot };
     if (matchIndex !== undefined) {
-      // insert into the proper place, replacing placeholder
-      this.matches.splice(matchIndex, 1, match);
+      // insert into the proper place, replacing placeholder (assigning
+      // rather than splicing, which would allocate an array of the removed)
+      this.matches[matchIndex] = match;
     } else {
       this.matches.push(match);
     }
@@ -779,7 +780,13 @@ class InlineParser {
       while (i >= 0) {
         const opener = v[i];
         if (opener.startpos >= startpos && opener.endpos <= endpos) {
-          v.splice(i, 1);
+          // usually the last opener; pop that rather than splice, which
+          // would allocate an array of the removed
+          if (i === v.length - 1) {
+            v.pop();
+          } else {
+            v.splice(i, 1);
+          }
         } else if ((opener.substartpos && opener.substartpos >= startpos) &&
           (opener.subendpos && opener.subendpos <= endpos)) {
           v[i].substartpos = null;
