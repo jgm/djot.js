@@ -219,6 +219,9 @@ class EventParser {
   returned: number;
   specs: StartSpec[];
   paraSpec: BlockSpec;
+  // getListStyles results by marker.  A document repeats a few markers
+  // over and over; keeping this per parser bounds it by the document.
+  listStylesCache: Map<string, string[]>;
 
   constructor(subject: string, options: Options = {}) {
     // Ensure the subject ends with a newline character
@@ -242,6 +245,7 @@ class EventParser {
     this.lastMatchedContainer = 0;
     this.finishedLine = false;
     this.returned = 0;
+    this.listStylesCache = new Map();
     this.paraSpec =
     {
       name: "para",
@@ -491,7 +495,7 @@ class EventParser {
               marker = this.subject.substring(mtask.startpos, mtask.startpos + 5);
             }
 
-            const styles = getListStyles(marker);
+            const styles = this.listStyles(marker);
             const newstyles: string[] = [];
             for (const style of container.extra.styles) {
               if (styles.includes(style)) {
@@ -521,7 +525,7 @@ class EventParser {
           }
 
           // some items have ambiguous style
-          const styles = getListStyles(marker);
+          const styles = this.listStyles(marker);
           if (styles.length === 0) {
             return false;
           }
@@ -567,7 +571,7 @@ class EventParser {
           }
 
           // some items have ambiguous style
-          const styles = getListStyles(marker);
+          const styles = this.listStyles(marker);
           if (styles.length === 0) {
             return false;
           }
@@ -864,6 +868,16 @@ class EventParser {
 
   find(patt: RegExp): null | { startpos: number, endpos: number, captures: string[] } {
     return find(this.subject, patt, this.pos);
+  }
+
+  // getListStyles, remembered: callers only read the array, never modify it
+  listStyles(marker: string): string[] {
+    let styles = this.listStylesCache.get(marker);
+    if (styles === undefined) {
+      styles = getListStyles(marker);
+      this.listStylesCache.set(marker, styles);
+    }
+    return styles;
   }
 
   tip(): Container | null {
