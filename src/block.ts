@@ -65,8 +65,28 @@ const startCharTable = function(cls : string) : Uint8Array {
 }
 
 const pattEndline = pattern("[ \\t]*\\r?\\n");
-// no "^" needed: the sticky flag anchors the match at the search position
-const pattWord = pattern("\\w+\\s");
+const isWordChar = function(c : number) : boolean {
+  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+         (c >= 48 && c <= 57) || c === 95;
+}
+const reSpaceChar = /\s/;
+// Whether a word followed by whitespace starts at pos, as /\w+\s/y would
+// say, but without running a regex for every line.  Backtracking into the
+// word can never help, since a shorter word is followed by a word character.
+const startsWithWord = function(subject : string, pos : number) : boolean {
+  let i = pos;
+  while (isWordChar(subject.charCodeAt(i))) {
+    i++;
+  }
+  if (i === pos || i >= subject.length) {
+    return false;
+  }
+  const c = subject.charCodeAt(i);
+  if (c < 128) {
+    return c === 32 || (c >= 9 && c <= 13);
+  }
+  return reSpaceChar.test(subject[i]);
+}
 const pattNonWhitespace = pattern("[^ \\t\\r\\n]+");
 const pattBlockquotePrefix = pattern("[>][ \\t\\r\\n]");
 const startBlockquote = startCharTable("[>]");
@@ -1139,7 +1159,7 @@ class EventParser {
               (!lastMatch ||
                 lastMatch.content === ContentType.Block ||
                 lastMatch.content === ContentType.ListItem) &&
-              !self.find(pattWord); // optimization
+              !startsWithWord(self.subject, self.pos); // optimization
             while (checkStarts) {
               checkStarts = false;
               // Most lines open no container, so rather than run every
