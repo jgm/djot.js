@@ -803,6 +803,11 @@ class EventParser {
         content: ContentType.Text,
         startChars: startCodeFence,
         continue: (container) => {
+          // the closing fence starts with the opening fence's character,
+          // so most lines of code can be passed without running the pattern
+          if (this.subject.charCodeAt(this.pos) !== container.extra.fenceChar) {
+            return true;
+          }
           const m = this.find(container.extra.closePattern);
           if (m) {
             container.extra.endFenceStartpos = m.startpos;
@@ -821,7 +826,8 @@ class EventParser {
             const isRaw = lang.charAt(0) === "=" && true || false;
             const closePattern = closePatternFor(border);
             const cont = this.addContainer(new Container(spec,
-                                            { closePattern: closePattern }));
+                                            { closePattern: closePattern,
+                                              fenceChar: border.charCodeAt(0) }));
             cont.indent = this.indent;
              this.addMatch(m.startpos, m.startpos + border.length - 1,
               "+code_block");
