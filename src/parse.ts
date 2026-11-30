@@ -151,6 +151,12 @@ const normalizeLabel = function(label : string): string {
 // be iterable; accepting any iterable lets parse hand over the block
 // parser itself instead of first collecting every event into an array.
 // Arrays are iterable, so existing callers are unaffected.
+// Annotations like "+list|-" are split into a base annotation and
+// suffixes once, then reused (handlers must not mutate suffixes):
+const noSuffixes: string[] = [];
+const splitAnnots: Map<string, { annot: string, suffixes: string[] }> =
+  new Map();
+
 const parseFromEvents = function(events: Iterable<Event>,
                                  input: string,
                                  options: ParseOptions = {}): Doc {
@@ -206,12 +212,10 @@ const parseFromEvents = function(events: Iterable<Event>,
   let listDepth = 0;
   const warn = options.warn || (() => {});
   const addBlockAttributes = function(container: HasAttributes) {
-    if (Object.keys(blockAttributes).length > 0) {
+    for (const k in blockAttributes) {
       container.attributes = container.attributes || {};
-      for (const k in blockAttributes) {
-        container.attributes[k] = blockAttributes[k];
-        delete blockAttributes[k];
-      }
+      container.attributes[k] = blockAttributes[k];
+      delete blockAttributes[k];
     }
   };
   const getUniqueIdentifier = function(s: string): string {
@@ -1246,11 +1250,18 @@ const parseFromEvents = function(events: Iterable<Event>,
       pos = { start: sp, end: ep };
     }
     let annot = event.annot;
-    let suffixes: string[] = [];
-    if (event.annot.includes("|")) {
-      const parts = event.annot.split("|");
-      annot = parts[0];
-      suffixes = parts.slice(1);
+    let suffixes: string[] = noSuffixes;
+    if (annot.includes("|")) {
+      const split = splitAnnots.get(annot);
+      if (split) {
+        annot = split.annot;
+        suffixes = split.suffixes;
+      } else {
+        const parts = annot.split("|");
+        splitAnnots.set(annot, { annot: parts[0], suffixes: parts.slice(1) });
+        annot = parts[0];
+        suffixes = parts.slice(1);
+      }
     }
 
     // Attributes must come right before a block, so we
@@ -1278,10 +1289,12 @@ const parseFromEvents = function(events: Iterable<Event>,
         }
       }
       if (ln) {
-        if (!/^[+-]list/.test(annot) && ln.data.blanklines) {
+        const isListEvent = (annot[0] === "+" || annot[0] === "-") &&
+                            annot.startsWith("list", 1);
+        if (!isListEvent && ln.data.blanklines) {
           ln.data.tight = false;
         }
-        if (!/^[-+]list_item$/.test(annot)) {
+        if (annot !== "+list_item" && annot !== "-list_item") {
           ln.data.blanklines = false;
         }
       }
