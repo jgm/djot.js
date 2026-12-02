@@ -1240,10 +1240,6 @@ class EventParser {
             } else {
               self.paraSpec.open(self.paraSpec);
               tip = self.tip();
-              if (tip) {
-                tip.inlineParser = new InlineParser(self.subject,
-                                                    self.options);
-              }
             }
           }
 
