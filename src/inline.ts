@@ -142,8 +142,7 @@ const pattBackticks1 = pattern("`+");
 const pattRawAttribute = pattern("\\{=[^\\s{}`]+\\}");
 
 const hasBrace = function(self: InlineParser, pos: number): boolean {
-  return ((pos > 0 && self.subject.codePointAt(pos - 1) === C_LEFT_BRACE) ||
-    self.subject.codePointAt(pos + 1) === C_RIGHT_BRACE);
+  return pos > 0 && self.subject.codePointAt(pos - 1) === C_LEFT_BRACE;
 }
 
 const alwaysTrue = function() { return true; };
@@ -710,10 +709,22 @@ class InlineParser {
     this.allowAttributes = false;
     this.attributeParser = null;
     this.attributeStart = null;
-    if (slices !== null) {
-      for (const slice of slices) {
-        this.feed(slice.startpos, slice.endpos);
+    // The slices are cut wherever a special character ended one, but
+    // constructs such as `--` or `:name:` can span the cut.  Feed each
+    // contiguous run in one go so they are seen whole.
+    let run: { startpos: number, endpos: number } | null = null;
+    for (const slice of slices) {
+      if (run !== null && slice.startpos === run.endpos + 1) {
+        run.endpos = slice.endpos;
+      } else {
+        if (run !== null) {
+          this.feed(run.startpos, run.endpos);
+        }
+        run = { startpos: slice.startpos, endpos: slice.endpos };
       }
+    }
+    if (run !== null) {
+      this.feed(run.startpos, run.endpos);
     }
     this.allowAttributes = true;
     this.attributeSlices = null;
