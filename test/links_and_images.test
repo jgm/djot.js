@@ -385,6 +385,15 @@ Autolinks:
 <a href="tel:+1-555-555-5555">tel:+1-555-555-5555</a></p>
 ```
 
+A URL scheme starts with a letter:
+```
+Meet at <10:30> sharp.
+<HTTPS://example.com/>
+.
+<p>Meet at &lt;10:30&gt; sharp.
+<a href="HTTPS://example.com/">HTTPS://example.com/</a></p>
+```
+
 Openers inside `[..](` or `[..][` or `[..]{` can't match
 outside them, even if the construction doesn't turn out to be
 a link or span or image.

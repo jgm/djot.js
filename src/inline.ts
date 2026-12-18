@@ -135,7 +135,7 @@ const pattLineEnd = pattern("[ \\t]*\\r?\\n");
 const pattPunctuation = pattern("['!\"#$%&\\\\'()\\*+,\\-\\.\\/:;<=>?@\\[\\]\\^_`{|}~']");
 const pattAutolink = pattern("[<][^<>\\s]+[>]");
 const pattEmail = pattern("[^:]+@");
-const pattUrl = pattern("[a-zA-Z0-9+.-]+:");
+const pattUrl = pattern("[a-zA-Z][a-zA-Z0-9+.-]*:");
 const pattSymbol = pattern(":[\\w_+-]+:");
 const pattBackticks0 = pattern("`*");
 const pattBackticks1 = pattern("`+");
