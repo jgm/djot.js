@@ -61,3 +61,30 @@ doc
         str text="2"
 ```
 
+
+A failed attribute does not let a bare `=` open a highlight:
+
+```
+{a=}=
+.
+<p>{a=}=</p>
+```
+
+A construct that straddles the pieces of a failed attribute is still
+recognized:
+
+```
+x{a--
+.
+<p>x{a–</p>
+```
+
+``` a
+x{:b:}
+.
+doc
+  para
+    str text="x{"
+    symb alias="b"
+    str text="}"
+```
