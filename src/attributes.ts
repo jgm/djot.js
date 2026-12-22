@@ -110,12 +110,16 @@ handlers[State.SCANNING_ID] = function(parser : AttributeParser, pos : number) {
   } else if (c === '}') {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "id");
+    } else {
+      return State.FAIL;
     }
     parser.begin = null;
     return State.DONE;
   } else if (/^\s/.test(c)) {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "id");
+    } else {
+      return State.FAIL;
     }
     if (!(c === '\r' || c === '\n')) {
       parser.addEvent(pos, pos, "attr_space");
@@ -134,12 +138,16 @@ handlers[State.SCANNING_CLASS] = function(parser : AttributeParser, pos : number
   } else if (c === '}') {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "class");
+    } else {
+      return State.FAIL;
     }
     parser.begin = null;
     return State.DONE;
   } else if (/^\s/.test(c)) {
     if (parser.begin && parser.lastpos && parser.lastpos > parser.begin) {
       parser.addEvent(parser.begin + 1, parser.lastpos, "class");
+    } else {
+      return State.FAIL;
     }
     if (!(c === '\r' || c === '\n')) {
       parser.addEvent(pos, pos, "attr_space");
