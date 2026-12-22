@@ -27,3 +27,11 @@ This is {=marked *text*=}.
 .
 <p>This is <mark>marked <strong>text</strong></mark>.</p>
 ```
+
+An escaped brace is plain text, so it does not open:
+
+```
+\{+b+ \{=a= \{-c- \{--
+.
+<p>{+b+ {=a= {-c- {–</p>
+```

@@ -141,8 +141,11 @@ const pattBackticks0 = pattern("`*");
 const pattBackticks1 = pattern("`+");
 const pattRawAttribute = pattern("\\{=[^\\s{}`]+\\}");
 
+// An escaped `{` is plain text, so only an `open_marker` match counts.
 const hasBrace = function(self: InlineParser, pos: number): boolean {
-  return ((pos > 0 && self.subject.codePointAt(pos - 1) === C_LEFT_BRACE) ||
+  const lastmatch = self.matches[self.matches.length - 1];
+  return ((lastmatch !== undefined && lastmatch.annot === "open_marker" &&
+      lastmatch.endpos === pos - 1) ||
     self.subject.codePointAt(pos + 1) === C_RIGHT_BRACE);
 }
 
@@ -559,8 +562,7 @@ const matchers = {
 
   [C_HYPHEN]: function(self: InlineParser, pos: number, endpos: number): number | null {
     const subject = self.subject;
-    if (subject.codePointAt(pos - 1) === C_LEFT_BRACE ||
-      subject.codePointAt(pos + 1) === C_RIGHT_BRACE) {
+    if (hasBrace(self, pos)) {
       const newpos =
             betweenMatched("-", "delete", "str", hasBrace)(self, pos, endpos);
       if (newpos) {
