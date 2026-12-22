@@ -63,7 +63,18 @@ const toRoman = function(x : number) : string {
   return rom;
 }
 
-const formatNumber = function(num : number, style : string) : string {
+const addToString = function(s : string, n : number) : string {
+  let carry = n;
+  let out = "";
+  for (let i = s.length - 1; i >= 0; i--) {
+    const sum = Number(s.charAt(i)) + carry;
+    out = (sum % 10) + out;
+    carry = Math.floor(sum / 10);
+  }
+  return (carry > 0 ? carry.toString() : "") + out;
+}
+
+const formatNumber = function(num : number | string, style : string) : string {
   const delimPattern = style.replace(/[a-zA-Z0-9]+/g,"$");
   const numFormat = style.replace(/[.()]/g, "");
   let numStr : string;
@@ -72,16 +83,16 @@ const formatNumber = function(num : number, style : string) : string {
       numStr = num.toString();
       break;
     case "a":
-      numStr = String.fromCodePoint(97 + ((num - 1) % 26));
+      numStr = String.fromCodePoint(97 + ((Number(num) - 1) % 26));
       break;
     case "A":
-      numStr = String.fromCodePoint(65 + ((num - 1) % 26));
+      numStr = String.fromCodePoint(65 + ((Number(num) - 1) % 26));
       break;
     case "i":
-      numStr = toRoman(num).toLowerCase();
+      numStr = toRoman(Number(num)).toLowerCase();
       break;
     case "I":
-      numStr = toRoman(num);
+      numStr = toRoman(Number(num));
       break;
     default:
       throw(new Error("formatNumber encountered unknown style " + style));
@@ -398,7 +409,9 @@ class DjotRenderer {
             this.newline();
           }
         }
-        const marker : string = formatNumber(start + i, style);
+        const marker : string = typeof start === "string"
+          ? formatNumber(addToString(start, i), style)
+          : formatNumber(start + i, style);
         this.lit(marker);
         this.needsBlankLine = false;
         this.space();
