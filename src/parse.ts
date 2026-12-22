@@ -119,11 +119,14 @@ const romanToNumber = function(s: string): number {
   return total;
 }
 
-const getListStart = function(marker: string, style: string): number | undefined {
+const getListStart = function(marker: string, style: string): number | string | undefined {
   const numtype = style.replace(/[().]/g, "");
   const s = marker.replace(/[().]/g, "");
   switch (numtype) {
-    case "1": return parseInt(s, 10);
+    case "1": {
+      const n = Number(s);
+      return Number.isSafeInteger(n) ? n : s.replace(/^0+/, "");
+    }
     case "A": return ((s.codePointAt(0) || 65) - 65 + 1); // 65 = "A"
     case "a": return ((s.codePointAt(0) || 97) - 97 + 1); // 97 = "a"
     case "I": return romanToNumber(s);

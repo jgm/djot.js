@@ -519,6 +519,11 @@ etc.
     expect(renderDjot(mklist("A."))).toEqual("Z. hi\n");
   });
 
+  it("preserves large ordered list starts", () => {
+    expect(renderDjot(parse("9999999999999999. a\n10000000000000000. b\n")))
+      .toEqual("9999999999999999. a\n10000000000000000. b\n");
+  });
+
   it("preserves start 0 in ordered lists", () => {
     const doc : Doc = mkdoc([
       { tag: "ordered_list",

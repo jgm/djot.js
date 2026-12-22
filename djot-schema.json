@@ -2103,7 +2103,10 @@
                     "type": "object"
                 },
                 "start": {
-                    "type": "number"
+                    "type": [
+                        "number",
+                        "string"
+                    ]
                 },
                 "style": {
                     "$ref": "#/definitions/OrderedListStyle"

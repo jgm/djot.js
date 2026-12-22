@@ -117,7 +117,7 @@ interface OrderedList extends HasAttributes {
   tag: "ordered_list";
   style: OrderedListStyle;
   tight: boolean;
-  start?: number;
+  start?: number | string; // string when too large for a safe integer
   children: ListItem[];
 }
 

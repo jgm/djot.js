@@ -185,7 +185,7 @@ class PandocRenderer {
       case "ordered_list": {
         const items = node.children.map(this.toPandocListItem(node));
         const [style, delim] = reverseStyleMap[node.style as string];
-        const start : number = node.start || 1;
+        const start : number = Number(node.start || 1);
         elts.push({ t: "OrderedList", c: [[start, {t: style}, {t: delim}],
                                           items] } );
         break;
