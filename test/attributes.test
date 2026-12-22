@@ -428,3 +428,14 @@ doc
     para key="bar a$bim"
       str text="ou"
 ```
+
+A block attribute left open at the end of the document is parsed as
+a paragraph:
+
+```
+{#i
+  c
+.
+<p>{#i
+c</p>
+```
