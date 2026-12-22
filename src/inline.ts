@@ -372,6 +372,7 @@ const matchers = {
 
   [C_LEFT_BRACE]: function(self: InlineParser, pos: number, endpos: number): number | null {
     if (pos + 1 <= endpos && isDelimChar(self.subject.charCodeAt(pos + 1))) {
+      self.revertPendingSpan();
       self.addMatch(pos, pos, "open_marker");
       return pos + 1;
     } else if (self.allowAttributes) {
@@ -693,12 +694,7 @@ class InlineParser {
     return pos + 1;
   }
 
-  reparseAttributes(): void {
-    // Reparse attributeSlices that we tried to parse as an attribute
-    const slices = this.attributeSlices;
-    if (slices === null) {
-      return;
-    }
+  revertPendingSpan(): void {
     const pendingSpan = this.pendingSpan;
     if (pendingSpan) {
       // a span is only a span when followed by a valid attribute;
@@ -707,6 +703,15 @@ class InlineParser {
       this.matches[pendingSpan.closeMatchIndex].annot = "str";
       this.pendingSpan = null;
     }
+  }
+
+  reparseAttributes(): void {
+    // Reparse attributeSlices that we tried to parse as an attribute
+    const slices = this.attributeSlices;
+    if (slices === null) {
+      return;
+    }
+    this.revertPendingSpan();
     this.allowAttributes = false;
     this.attributeParser = null;
     this.attributeStart = null;

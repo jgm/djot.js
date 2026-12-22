@@ -35,3 +35,9 @@ not a [span] {#id}.
 .
 <p>[not a span]{#a</p>
 ```
+
+```
+[a]{_b_}
+.
+<p>[a]<em>b</em></p>
+```
