@@ -718,7 +718,7 @@ class EventParser {
         close: () => {
           const container = this.containers.pop();
           if (!container) return;
-          if (container.extra.status === "continue") {
+          if (container.extra.status !== "done") {
             // attribute parsing failed; convert to para
             this.addMatch(container.extra.startpos,
               container.extra.startpos, "+para");
