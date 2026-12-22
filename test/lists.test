@@ -596,3 +596,21 @@ The civil war ended in
 <p>The civil war ended in
 1865. And this should not start a list.</p>
 ```
+
+```
+- :::
+  a
+  :::
+- c
+.
+<ul>
+<li>
+<div>
+<p>a</p>
+</div>
+</li>
+<li>
+c
+</li>
+</ul>
+```

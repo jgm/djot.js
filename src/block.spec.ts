@@ -242,8 +242,7 @@ describe("EventParser", () => {
       { startpos: 17, endpos: 17, annot: "+para" },
       { startpos: 17, endpos: 18, annot: "str" },
       { startpos: 19, endpos: 19, annot: "-para" },
-      { startpos: 20, endpos: 23, annot: "-div" },
-      { startpos: 24, endpos: 24, annot: "blankline" }
+      { startpos: 20, endpos: 23, annot: "-div" }
     ]);
   });
 
