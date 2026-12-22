@@ -762,6 +762,7 @@ class EventParser {
               container.extra.endFenceStartpos = m.startpos;
               container.extra.endFenceEndpos = m.startpos + colons.length - 1;
               this.pos = this.starteol; // before newline (CRLF-safe, see #113)
+              this.finishedLine = true;
               return false;
             }
           }
