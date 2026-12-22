@@ -428,3 +428,35 @@ doc
     para key="bar a$bim"
       str text="ou"
 ```
+
+An identifier or class marker needs a name:
+
+```
+{.}
+.
+<p>{.}</p>
+```
+
+```
+{#}
+.
+<p>{#}</p>
+```
+
+```
+a{.}
+.
+<p>a{.}</p>
+```
+
+```
+[a]{#}
+.
+<p>[a]{#}</p>
+```
+
+```
+a{# }
+.
+<p>a{# }</p>
+```
