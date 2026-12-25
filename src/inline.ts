@@ -207,6 +207,8 @@ const betweenMatched = function(
             if (linkOpener.annot === "explicit_link" &&
                 opener.startpos < linkOpener.startpos) {
               // opener is outside the link, don't match
+              const dest = self.openDestinations[self.openDestinations.length - 1];
+              dest.blockedCloser = true;
               self.addMatch(pos, endcloser, match);
               return endcloser + 1;
             }
@@ -471,14 +473,20 @@ const matchers = {
         return pos + 2;
       } else if (pos + 1 <= endpos &&
         subject.codePointAt(pos + 1) === C_LEFT_PAREN) {
-        self.openers["("] = []; // clear ( openers
-        opener.annot = "explicit_link";
+        const isDestination = !self.literalParens.has(pos + 1);
+        if (isDestination) {
+          self.openers["("] = []; // clear ( openers
+        }
+        opener.annot = isDestination ? "explicit_link" : null;
         self.addMatch(pos, pos, "str"); // ]
         opener.subMatchIndex = self.matches.length - 1;
         self.addMatch(pos + 1, pos + 1, "str"); // (
         opener.substartpos = pos;  // intermediate ]
         opener.subendpos = pos + 1;  // intermediate (
-        self.destination = true;
+        if (isDestination) {
+          self.destination = true;
+          self.openDestinations.push({ startpos: pos + 1, blockedCloser: false });
+        }
         // remove any openers between [ and ]
         self.clearOpeners(opener.startpos + 1, pos - 1);
         return pos + 2;
@@ -549,6 +557,12 @@ const matchers = {
           opener.subMatchIndex + 1);
         self.addMatch(pos, pos, "-destination");
         self.destination = false;
+        // this destination is closed, along with any that began inside it
+        while (self.openDestinations.length > 0 &&
+          self.openDestinations[self.openDestinations.length - 1].startpos >=
+            (opener.subendpos || opener.endpos)) {
+          self.openDestinations.pop();
+        }
         // remove from openers
         self.clearOpeners(opener.startpos, pos);
         return pos + 1;
@@ -620,6 +634,10 @@ class InlineParser {
   verbatim: number; // parsing a verbatim span to be ended by N backticks
   verbatimType: string; // math or regular
   destination: boolean; // parsing link destination?
+  openDestinations: { startpos: number, blockedCloser: boolean }[]; // link destinations not yet closed
+  literalParens: Set<number>; // positions of ( after ] that don't begin a destination
+  slices: { startpos: number, endpos: number, allowAttributes: boolean }[]; // slices fed so far
+  refeeding: boolean; // feeding slices we've already recorded?
   firstpos: number; // position of first slice
   lastpos: number; // position of last slice
   allowAttributes: boolean; // allow parsing of attributes
@@ -639,6 +657,10 @@ class InlineParser {
     this.verbatim = 0;
     this.verbatimType = "";
     this.destination = false;
+    this.openDestinations = [];
+    this.literalParens = new Set();
+    this.slices = [];
+    this.refeeding = false;
     this.firstpos = -1;
     this.lastpos = 0;
     this.allowAttributes = true;
@@ -707,6 +729,10 @@ class InlineParser {
       this.matches[pendingSpan.closeMatchIndex].annot = "str";
       this.pendingSpan = null;
     }
+    // without an attribute parser, the slices come from a failed block
+    // attribute and haven't been fed to this parser before
+    const refeeding = this.refeeding;
+    this.refeeding = refeeding || this.attributeParser !== null;
     this.allowAttributes = false;
     this.attributeParser = null;
     this.attributeStart = null;
@@ -715,15 +741,48 @@ class InlineParser {
         this.feed(slice.startpos, slice.endpos);
       }
     }
+    this.refeeding = refeeding;
     this.allowAttributes = true;
     this.attributeSlices = null;
   }
 
-  getMatches(): Event[] {
-    const subject = this.subject;
+  reparseOpenDestinations(): void {
+    // The parentheses that begin these destinations are never closed, so
+    // they are ordinary text. Parse again with that known.
+    for (const dest of this.openDestinations) {
+      this.literalParens.add(dest.startpos);
+    }
+    this.matches = [];
+    this.openers = {};
+    this.verbatim = 0;
+    this.verbatimType = "";
+    this.destination = false;
+    this.openDestinations = [];
+    this.pendingSpan = null;
+    this.refeeding = true;
+    for (const slice of this.slices) {
+      this.allowAttributes = slice.allowAttributes;
+      this.feed(slice.startpos, slice.endpos);
+    }
+    this.refeeding = false;
+    this.allowAttributes = true;
+    this.finishAttributes();
+  }
+
+  finishAttributes(): void {
     if (this.attributeParser) {
       // we're still in an attribute parse
       this.reparseAttributes();
+    }
+  }
+
+  getMatches(): Event[] {
+    const subject = this.subject;
+    this.finishAttributes();
+    // Only a closer that an unclosed destination kept from matching can
+    // change the result, so we rarely need to parse again.
+    while (this.openDestinations.some((dest) => dest.blockedCloser)) {
+      this.reparseOpenDestinations();
     }
     let i = this.matches.length - 1;
     // remove trailing softbreak and any spaces
@@ -827,6 +886,10 @@ class InlineParser {
 
     // Feed a slice to the parser, updating state.
     const subject = this.subject;
+    if (!this.refeeding) {
+      this.slices.push({ startpos: startpos, endpos: endpos,
+                         allowAttributes: this.allowAttributes });
+    }
     if (this.firstpos === -1 || startpos < this.firstpos) {
       this.firstpos = startpos;
     }

@@ -415,3 +415,46 @@ a link or span or image.
 .
 <p><span class="bar_">x_y</span></p>
 ```
+
+But when the parenthesis after `[..]` is never closed, it is
+ordinary text, and emphasis around it can close after it.
+
+```
+_[](a_
+.
+<p><em>[](a</em></p>
+```
+
+```
+*x [u](a* b
+.
+<p><strong>x [u](a</strong> b</p>
+```
+
+```
+{_x [u](a
+b_} *c*
+.
+<p><em>x [u](a
+b</em> <strong>c</strong></p>
+```
+
+```
+_[](a [](b_
+.
+<p><em>[](a [](b</em></p>
+```
+
+```
+_[](a_ [u](b) c_
+.
+<p><em>[](a</em> <a href="b">u</a> c_</p>
+```
+
+If the parenthesis is closed, the link takes precedence.
+
+```
+_[u](a_ b)
+.
+<p>_<a href="a_ b">u</a></p>
+```
