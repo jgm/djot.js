@@ -171,6 +171,32 @@ class DjotRenderer {
     }
   }
 
+  // A nested block such as a table can leave the line after its last row
+  // carrying the indentation of the item that just ended.  When the next
+  // item starts on that line, replace the indentation with the prefixes
+  // that apply now.
+  resetLinePrefixes () : void {
+    if (!this.startOfLine) {
+      return;
+    }
+    while (this.column > 0 && this.buffer.length > 0) {
+      const last = this.buffer[this.buffer.length - 1];
+      if (last.length <= this.column) {
+        this.column -= last.length;
+        this.buffer.pop();
+      } else {
+        this.buffer[this.buffer.length - 1] = last.slice(0, last.length - this.column);
+        this.column = 0;
+      }
+    }
+    this.endOfPrefix = 0;
+    for (const prefix of this.prefixes) {
+      this.buffer.push(prefix);
+      this.column += prefix.length;
+    }
+    this.endOfPrefix = this.column;
+  }
+
   wrap () : void {
     if (this.wrapWidth <= 0) {
       return;
@@ -397,6 +423,7 @@ class DjotRenderer {
           if (!tight) {
             this.newline();
           }
+          this.resetLinePrefixes();
         }
         const marker : string = formatNumber(start + i, style);
         this.lit(marker);
@@ -420,6 +447,7 @@ class DjotRenderer {
           if (!tight) {
             this.newline();
           }
+          this.resetLinePrefixes();
         }
         const marker : string = node.style;
         this.lit(marker);
@@ -443,6 +471,7 @@ class DjotRenderer {
           if (!tight) {
             this.newline();
           }
+          this.resetLinePrefixes();
         }
         this.needsBlankLine = false;
         this.lit(`- [${item.checkbox === "checked" ? "X" : " "}]`);

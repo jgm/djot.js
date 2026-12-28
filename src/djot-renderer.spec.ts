@@ -533,6 +533,35 @@ etc.
     expect(renderDjot(doc)).toEqual("0) zero\n");
   });
 
+  it("keeps nested list items at their own indentation after a table (#103)", () => {
+    const input1 = "- 1\n  \n  - |fruit|price|\n  - 3";
+    expect(renderDjot(parse(input1))).toEqual("- 1\n\n  - |fruit|price|\n  - 3\n");
+    const input2 = [
+      "- simple text",
+      "",
+      "  - simple text",
+      "",
+      "    - |1|2|",
+      "",
+      "  - |fruit|price|",
+      "    |---|--:|",
+      "    |apple|4|",
+      "    |banana|10|",
+    ].join("\n");
+    expect(renderDjot(parse(input2))).toEqual([
+      "- simple text",
+      "",
+      "  - simple text",
+      "",
+      "    - |1|2|",
+      "  - |fruit|price|",
+      "    |---|--:|",
+      "    |apple|4|",
+      "    |banana|10|",
+      "    ",
+    ].join("\n"));
+  });
+
   it("does not emit a spurious newline before an unbreakable first word", () => {
     const doc : Doc = mkdoc([
       { tag: "para",
