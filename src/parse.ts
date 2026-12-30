@@ -902,6 +902,11 @@ const parseFromEvents = function(events: Iterable<Event>,
       },
 
       ["+list_item"]: (suffixes, startpos, endpos, pos) => {
+        // A blank line separates items even when this item has no paragraph.
+        if (topContainer().data.blanklines) {
+          topContainer().data.tight = false;
+          topContainer().data.blanklines = false;
+        }
         // narrow styles
         if (suffixes.length < topContainer().data.styles.length) {
           topContainer().data.styles = suffixes;

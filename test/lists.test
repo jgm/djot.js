@@ -216,6 +216,72 @@ c
 </ul>
 ```
 
+A blank line between items makes the list loose even if the next
+item is empty or starts with a nested list.
+
+```
+- a
+
+-
+.
+<ul>
+<li>
+<p>a</p>
+</li>
+<li>
+</li>
+</ul>
+```
+
+```
+- a
+
+- - b
+.
+<ul>
+<li>
+<p>a</p>
+</li>
+<li>
+<ul>
+<li>
+b
+</li>
+</ul>
+</li>
+</ul>
+```
+
+A blank line between separate lists leaves both lists tight.
+
+```
+- a
+- - b
+-
+
++ c
+.
+<ul>
+<li>
+a
+</li>
+<li>
+<ul>
+<li>
+b
+</li>
+</ul>
+</li>
+<li>
+</li>
+</ul>
+<ul>
+<li>
+c
+</li>
+</ul>
+```
+
 ```
 - a
   - b
